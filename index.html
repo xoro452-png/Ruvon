@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Ruvon: функции</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0b0c18;--card:#15172a;--tile:#23264a;--line:#24273f;--text:#eef0ff;--dim:#989dbd;--accent:#7f8cff;--grad:linear-gradient(135deg,#3f6bff,#b04dff)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:18px 0 calc(32px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px;padding:0 16px}
+header svg{width:46px;height:46px;border-radius:13px;flex:none}
+h1{font-size:25px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+#total{color:var(--dim);font-size:14px}
+#connect{margin-left:auto;background:var(--grad);color:#fff;font-weight:650;font-size:15px;padding:11px 17px;border-radius:99px;white-space:nowrap}
+.top{position:sticky;top:0;background:var(--bg);padding:16px 0 10px;z-index:2}
+.search{margin:0 16px;position:relative}
+.search svg{position:absolute;left:14px;top:14px;width:20px;color:var(--dim);pointer-events:none}
+#q{width:100%;height:48px;border-radius:15px;background:var(--card);border:1px solid var(--line);padding:0 14px 0 44px}
+#q::placeholder{color:var(--dim)}
+.row{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 16px}
+.row::-webkit-scrollbar{display:none}
+#chips{gap:8px;padding-top:12px;padding-bottom:3px}
+#chips button{flex:none;padding:9px 15px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--dim);font-size:15px}
+#chips button span{opacity:.7;font-size:13px;margin-left:5px}
+#chips button[aria-pressed=true]{background:var(--text);color:#15172a;border-color:var(--text)}
+h2{font-size:17px;margin:20px 18px 10px}
+#popular{gap:10px;scroll-snap-type:x proximity;scroll-padding:16px}
+#popular button{flex:none;width:158px;background:var(--card);border-radius:20px;padding:14px;scroll-snap-align:start;display:flex;flex-direction:column;min-height:138px}
+#popular b{margin:12px 0 6px;line-height:1.25}
+#popular code{margin-top:auto}
+.icon{width:44px;height:44px;border-radius:13px;background:var(--tile);display:grid;place-items:center;font-size:22px;flex:none}
+.list{margin:0 12px;background:var(--card);border-radius:20px;overflow:hidden}
+.item{display:flex;gap:13px;width:100%;padding:13px 14px;align-items:flex-start}
+.item+.item{border-top:1px solid var(--line)}
+.item:active,#popular button:active{background:#1c1f38}
+.item>div:last-child{min-width:0;flex:1}
+code{font:14px ui-monospace,Menlo,"Roboto Mono",monospace;color:var(--accent)}
+.name{font-weight:650;margin-right:7px}
+.item p{color:var(--dim);font-size:15px}
+.use{display:none;margin-top:9px;background:var(--bg);border-radius:11px;padding:9px 12px;font-size:14px;color:var(--dim);overflow-wrap:anywhere}
+.item[aria-expanded=true] .use{display:block}
+#none{display:none;text-align:center;color:var(--dim);padding:48px 24px}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,90px);background:var(--text);color:#15172a;padding:11px 18px;border-radius:99px;font-size:15px;font-weight:600;transition:transform .2s;white-space:nowrap;pointer-events:none}
+#toast.on{transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3f6bff"/><stop offset="1" stop-color="#b04dff"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#g)"/><g fill="none" stroke="#fff" stroke-width="100" stroke-linecap="round" stroke-linejoin="round"><path d="M578 565L706 744M432 744V290H574A126 126 0 0 1 574 542H432"/></g><circle cx="280" cy="736" r="58" fill="#fff"/></svg>
+<div><h1>Функции</h1><div id="total"></div></div>
+<button id="connect">Подключить</button>
+</header>
+<div class="top">
+<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" aria-label="Поиск функций" placeholder="Поиск, например .mute" autocomplete="off" autocapitalize="off"></div>
+<div id="chips" class="row"></div>
+</div>
+<main id="main"></main>
+<p id="none">Ничего не нашлось. Попробуй другое слово.</p>
+<div id="toast" role="status"></div>
+<script>
+const BOT = "Ruvonhelpbot";
+const POPULAR = ["mute", "ttt", "snos", "afk", "dox", "coin"];
+// команда, значок, название, описание, пример
+const GROUPS = [
+["Чат", [
+["mute","🔇","Мгновенный мут","Удаляет новые сообщения собеседника",".mute 15m, .mute 2h, .mute 1d"],
+["unmute","🔊","Снять мут","Собеседник снова может писать",".unmute"],
+["warn","⚠️","Варны","3 варна дают мут на 10 минут",".warn флуд"],
+["unwarn","✅","Снять варны","Обнуляет счётчик варнов",".unwarn"],
+["limit","🚦","Защита от флуда","Мут, если сообщений в минуту слишком много",".limit 15, выключить: .limit 0"],
+["watch","👀","Заметить удаление","Сообщает в чат об удалении или правке, текст не сохраняет",".watch"],
+["trust","🤝","Доверие","Разрешает собеседнику снимать с себя мут",".trust"]]],
+["Игры", [
+["ttt","❌","Крестики-нолики","Партия на кнопках прямо в чате",".ttt"],
+["rps","✊","Камень, ножницы, бумага","Ходы тайные, открываются вместе",".rps"],
+["coin","🪙","Орёл или решка","Соперник выбирает сторону, монетка решает",".coin кто платит"],
+["duel","⚔️","Дуэль","Случайный победитель и счёт побед",".duel"],
+["muteduel","🔫","Дуэль на мут","Проигравший молчит минуту",".muteduel"],
+["top","🏆","Лучшие дуэлянты","Таблица побед этого чата",".top"],
+["truth","🤔","Правда","Случайный вопрос",".truth"],
+["dare","🎬","Действие","Случайное задание",".dare"],
+["ball","🎱","Шар судьбы","Отвечает на любой вопрос",".ball я высплюсь?"],
+["who","🔮","Кто из нас","Выбирает виновного",".who съел печеньку?"],
+["ship","💘","Совместимость","Процент на сегодня",".ship"],
+["pick","👉","Выбор","Решает за тебя",".pick пицца или суши"],
+["iq","🧠","IQ дня","Меняется каждый день",".iq"],
+["luck","🍀","Удача дня","Процент удачи на сегодня",".luck"],
+["dice","🎲","Кубик","Анимированный бросок",".dice"],
+["dart","🎯","Дартс","Бросок в мишень",".dart"],
+["slot","🎰","Слоты","Три барабана на удачу",".slot"],
+["basket","🏀","Баскетбол","Бросок в кольцо",".basket"],
+["foot","⚽","Футбол","Удар по воротам",".foot"],
+["bowl","🎳","Боулинг","Бросок по кеглям",".bowl"]]],
+["Приколы", [
+["snos","💻","Снос аккаунта","Шуточная терминальная анимация",".snos"],
+["dox","📁","Мем-досье","Абсурдные «факты», ничего настоящего",".dox"],
+["hack","🥶","Взлом холодильника","Узнай, что внутри",".hack"],
+["profile","🪪","Карточка","Уровень, харизма и мемность",".profile"],
+["roast","🔥","Подколка","Дружеская колкость",".roast"],
+["agro","🤬","Агро-режим","Колкие ответы на 10 сообщений",".agro, ещё раз выключает"],
+["clone","👥","Эхо","Повторяет 10 сообщений собеседника",".clone, ещё раз выключает"],
+["haha","🤣","Смех","Серия случайного смеха",".haha 10"],
+["spam","📣","Серия сообщений","До 100 подряд",".spam 10 привет"],
+["wall","🧱","Стена текста","Всё одним сообщением, мгновенно",".wall 100 привет"],
+["stop","✋","Стоп","Останавливает серию",".stop"]]],
+["Текст", [
+["type","⌨️","Печатная машинка","Текст появляется по буквам",".type привет, как дела"],
+["love","💖","Сердце","Анимация сердца",".love"],
+["load","⏳","Загрузка мозга","Анимация с сюрпризом",".load"],
+["boom","💣","Бум","Обратный отсчёт и салют",".boom"],
+["mock","🙃","Лесенка","пРиВеТ, кАк ДеЛа",".mock привет, как дела"],
+["reverse","🔁","Наоборот","Пишет задом наперёд",".reverse привет"],
+["space","↔️","Вразрядку","п р и в е т",".space привет"],
+["clap","👏","Хлопки","Хлопок после каждого слова",".clap это было красиво"]]],
+["Полезное", [
+["afk","🌙","Автоответчик","Отвечает за тебя, пока ты занят",".afk сплю, ещё раз выключает"],
+["typing","✍️","Печатает...","Показывает статус до 5 минут",".typing, ещё раз выключает"],
+["timer","⏰","Таймер","Напомнит прямо в чате",".timer 5m чай"],
+["calc","🧮","Калькулятор","Считает примеры",".calc (2+3)*4"],
+["ping","🏓","Скорость бота","Проверяет связь с Telegram",".ping"]]]
+];
+const tg = window.Telegram && window.Telegram.WebApp;
+const inTelegram = !!(tg && tg.initData);
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#0b0c18"); tg.setBackgroundColor("#0b0c18"); } catch (e) {} }
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+const all = GROUPS.flatMap(([group, items]) => items.map(item => ({ group, item })));
+const count = all.length, last = count % 10, tens = count % 100;
+$("total").textContent = count + " " + (last === 1 && tens !== 11 ? "команда" : last > 1 && last < 5 && (tens < 12 || tens > 14) ? "команды" : "команд");
+let filter = "Все", timer;
+function toast(text) { $("toast").textContent = text; $("toast").classList.add("on"); clearTimeout(timer); timer = setTimeout(() => $("toast").classList.remove("on"), 1600); }
+async function copy(command) {
+  try { await navigator.clipboard.writeText(command); toast("Скопировано: " + command); }
+  catch (e) { toast("Команда: " + command); }
+  if (inTelegram && tg.HapticFeedback) try { tg.HapticFeedback.impactOccurred("light"); } catch (e) {}
+}
+function row([cmd, icon, name, about, use]) {
+  const node = el("button", "item"), body = el("div"), head = el("div");
+  node.setAttribute("aria-expanded", "false");
+  head.append(el("span", "name", name), el("code", "", "." + cmd));
+  body.append(head, el("p", "", about), el("div", "use", "Пример: " + use));
+  node.append(el("div", "icon", icon), body);
+  node.onclick = () => { node.setAttribute("aria-expanded", node.getAttribute("aria-expanded") !== "true"); if (node.getAttribute("aria-expanded") === "true") copy("." + cmd); };
+  return node;
+}
+function draw() {
+  const q = $("q").value.trim().toLowerCase().replace(/ё/g, "е"), main = $("main");
+  main.replaceChildren();
+  if (!q && filter === "Все") {
+    const strip = el("div", "row"); strip.id = "popular";
+    for (const cmd of POPULAR) {
+      const [, icon, name] = all.find(x => x.item[0] === cmd).item, card = el("button");
+      card.append(el("div", "icon", icon), el("b", "", name), el("code", "", "." + cmd));
+      card.onclick = () => copy("." + cmd); strip.append(card);
+    }
+    main.append(el("h2", "", "Популярное"), strip);
+  }
+  let found = 0;
+  for (const [group, items] of GROUPS) {
+    if (filter !== "Все" && filter !== group) continue;
+    const hit = items.filter(i => !q || ("." + i.join(" ")).toLowerCase().replace(/ё/g, "е").includes(q));
+    if (!hit.length) continue;
+    found += hit.length;
+    const list = el("div", "list"); list.append(...hit.map(row));
+    main.append(el("h2", "", group), list);
+  }
+  $("none").style.display = found ? "none" : "block";
+}
+for (const [name, size] of [["Все", all.length], ...GROUPS.map(([g, i]) => [g, i.length])]) {
+  const chip = el("button", "", name); chip.append(el("span", "", String(size)));
+  chip.setAttribute("aria-pressed", name === filter);
+  chip.onclick = () => { filter = name; for (const c of $("chips").children) c.setAttribute("aria-pressed", c === chip); chip.scrollIntoView({ inline: "center", block: "nearest" }); draw(); scrollTo(0, 0); };
+  $("chips").append(chip);
+}
+$("q").oninput = draw;
+$("connect").onclick = () => { if (inTelegram) tg.close(); else location.href = "https://t.me/" + BOT + "?start=connect"; };
+draw();
+</script>
+</body>
+</html>
